@@ -7,8 +7,8 @@ using System.Windows.Forms;
 using System.Reflection;
 
 [assembly: AssemblyTitle("Screen Key")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyFileVersion("1.1.0.0")]
 namespace ScreenKey
 {
     static class Program
@@ -92,15 +92,19 @@ namespace ScreenKey
 
         void OpenSettings()
         {
-            if (settings == null || settings.IsDisposed)
+            if (settings == null)
+            {
                 settings = new Settings(prefs, overlay, () =>
                 {
                     dirty = true;
                     overlay.Rebuild();
                 });
-            if (!settings.Visible)
+                settings.Closed += (s, e) => settings = null;
+            }
+
+            if (!settings.IsVisible)
                 settings.Show();
-            settings.WindowState = FormWindowState.Normal;
+            settings.WindowState = System.Windows.WindowState.Normal;
             settings.Activate();
         }
 

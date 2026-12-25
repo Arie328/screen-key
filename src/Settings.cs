@@ -1,43 +1,36 @@
 ﻿using System;
-using System.Drawing;
+using System.IO;
 using System.Linq;
-using System.Windows.Forms;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Markup;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Shapes;
+using System.Windows.Forms.Integration;
+using Keys = System.Windows.Forms.Keys;
 
 namespace ScreenKey
 {
-    internal class Settings : Form
+    internal sealed class Settings : Window
     {
         readonly Preferences prefs;
-        readonly Action changed;
         readonly Overlay overlay;
-        readonly ListBox bindings = new ListBox
+        readonly Action changed;
+        readonly Grid root;
+        readonly ListView keyList;
+        readonly ComboBox trigger, row;
+        readonly TextBox label;
+        readonly string[] pages =
         {
-            Dock = DockStyle.Fill,
-            IntegralHeight = false
+            "Appearance",
+            "Keys",
+            "Mouse"
         };
-        readonly ComboBox key = new ComboBox
+        internal T Control<T>(string name)
+            where T : FrameworkElement
         {
-            DropDownStyle = ComboBoxStyle.DropDownList,
-            Width = 135
-        };
-        readonly NumericUpDown row = new NumericUpDown
-        {
-            Minimum = 1,
-            Maximum = 8,
-            Width = 48
-        };
-        readonly TextBox label = new TextBox
-        {
-            Width = 100,
-            MaxLength = 12
-        };
-        sealed class Choice
-        {
-            public int Code;
-            public override string ToString()
-            {
-                return ((Keys)Code).ToString();
-            }
+            return (T)root.FindName(name);
         }
 
         public Settings(Preferences prefs, Overlay overlay, Action changed)
@@ -45,270 +38,244 @@ namespace ScreenKey
             this.prefs = prefs;
             this.overlay = overlay;
             this.changed = changed;
-            Text = "Screen Key · 桌面键鼠设置";
-            Font = SystemFonts.MessageBoxFont;
-            StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(605, 440);
-            MinimumSize = new Size(590, 455);
-            AutoScaleMode = AutoScaleMode.Dpi;
-            var tabs = new TabControl
+            Title = "Screen Key · 桌面键鼠设置";
+            Width = Math.Min(840, SystemParameters.WorkArea.Width);
+            Height = Math.Min(675, SystemParameters.WorkArea.Height);
+            MinWidth = Math.Min(635, Width);
+            MinHeight = Math.Min(400, Height);
+            WindowStartupLocation = WindowStartupLocation.CenterScreen;
+            var assembly = typeof(Settings).Assembly;
+            using (var markup = assembly.GetManifestResourceStream("Settings.xaml"))
+                root = (Grid)XamlReader.Load(markup);
+            Content = root;
+            using (var appIcon = System.Drawing.Icon.ExtractAssociatedIcon(System.Windows.Forms.Application.ExecutablePath))
             {
-                Dock = DockStyle.Fill
-            };
-            Controls.Add(tabs);
-            var appearance = new TabPage("外观与位置");
-            var keyboard = new TabPage("键位映射");
-            var mouse = new TabPage("鼠标");
-            tabs.TabPages.AddRange(new[] { appearance, keyboard, mouse });
-            var body = Stack(appearance);
-            Slider(body, "按键不透明度", 15, 100, prefs.Opacity, v => prefs.Opacity = v);
-            Slider(body, "显示大小", 50, 200, prefs.Scale, v => prefs.Scale = v);
-            var themes = new ComboBox
+                Icon = System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(appIcon.Handle, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
+                Control<Image>("BrandIcon").Source = Icon;
+            }
+            ElementHost.EnableModelessKeyboardInterop(this);
+            foreach (string page in pages)
             {
-                DropDownStyle = ComboBoxStyle.DropDownList,
-                Width = 150
-            };
-            themes.Items.AddRange(Preferences.Themes);
-            themes.SelectedItem = prefs.Theme;
-            themes.SelectedIndexChanged += (s, e) =>
+                var nav = Control<RadioButton>(page + "Nav");
+                nav.Checked += (s, e) =>
+                {
+                    foreach (string other in pages)
+                        Control<StackPanel>(other + "Page").Visibility = page == other ? Visibility.Visible : Visibility.Collapsed;
+                    Control<TextBlock>("TitleText").Text = (string)nav.Content;
+                    var viewer = Control<ScrollViewer>("PageScroll");
+                    viewer.ScrollToTop();
+                };
+            }
+
+            Control<RadioButton>("AppearanceNav").IsChecked = true;
+            for (int i = 0; i < Preferences.Themes.Length; i++)
             {
-                prefs.Theme = (string)themes.SelectedItem;
-                changed();
-            };
-            Line(body, Caption("显示样式"), themes);
-            var move = new CheckBox
-            {
-                Text = "解锁位置，拖动任意键帽移动面板",
-                AutoSize = true
-            };
-            move.CheckedChanged += (s, e) => overlay.SetMoving(move.Checked);
-            Line(body, move);
-            Line(body, ButtonFor("放回右下角", () =>
+                var name = Preferences.Themes[i];
+                var image = new BitmapImage();
+                using (var stream = assembly.GetManifestResourceStream("Theme" + (i + 1) + ".png"))
+                {
+                    image.BeginInit();
+                    image.CacheOption = BitmapCacheOption.OnLoad;
+                    image.StreamSource = stream;
+                    image.EndInit();
+                    image.Freeze();
+                }
+
+                var card = new RadioButton
+                {
+                    Content = name,
+                    Tag = image,
+                    Style = (Style)root.FindResource("Theme"),
+                    IsChecked = prefs.Theme == name
+                };
+                card.Checked += (s, e) =>
+                {
+                    prefs.Theme = name;
+                    ApplyChanges();
+                };
+                Control<Panel>("ThemeCards").Children.Add(card);
+            }
+
+            SetupSlider("Alpha", prefs.Opacity, v => prefs.Opacity = v);
+            SetupSlider("Zoom", prefs.Scale, v => prefs.Scale = v);
+            var unlock = Control<CheckBox>("Unlock");
+            unlock.Checked += (s, e) => overlay.SetMoving(true);
+            unlock.Unchecked += (s, e) => overlay.SetMoving(false);
+            Closed += (s, e) => overlay.SetMoving(false);
+            OnClick("ResetPosition", () =>
             {
                 prefs.Left = prefs.Top = double.NaN;
-                changed();
-            }));
-            FormClosed += (s, e) => overlay.SetMoving(false);
-            var editor = new TableLayoutPanel
+                ApplyChanges();
+            });
+            keyList = Control<ListView>("KeyList");
+            trigger = Control<ComboBox>("TriggerKey");
+            row = Control<ComboBox>("KeyRow");
+            label = Control<TextBox>("KeyLabel");
+            trigger.ItemsSource = Enum.GetValues(typeof(Keys)).Cast<Keys>().Distinct().Where(k => (int)k >= 8 && (int)k <= 254).OrderBy(k => k.ToString()).ToArray();
+            trigger.SelectedItem = Keys.Space;
+            row.ItemsSource = Enumerable.Range(1, 8);
+            row.SelectedIndex = 0;
+            keyList.SelectionChanged += (s, e) =>
             {
-                Dock = DockStyle.Fill,
-                RowCount = 4,
-                ColumnCount = 1,
-                Padding = new Padding(10)
+                var k = keyList.SelectedItem as Binding;
+                if (k != null)
+                {
+                    trigger.SelectedItem = (Keys)k.Code;
+                    row.SelectedItem = k.Row;
+                    label.Text = k.Label;
+                }
+
+                Control<TextBlock>("KeyError").Text = "";
+                UpdateActions();
             };
-            keyboard.Controls.Add(editor);
-            editor.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            editor.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-            editor.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            editor.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            editor.Controls.Add(Caption("选择实际按键，填写面板上的文字。行号从上到下，同一行按列表顺序显示。"), 0, 0);
-            editor.Controls.Add(bindings, 0, 1);
-            var choices = Enum.GetValues(typeof(Keys)).Cast<Keys>().Select(k => (int)k).Distinct().Where(c => c >= 8 && c <= 254).OrderBy(c => ((Keys)c).ToString()).Select(c => new Choice { Code = c }).ToArray();
-            key.Items.AddRange(choices);
-            key.SelectedIndex = 0;
-            var fields = Bar();
-            fields.Controls.AddRange(new Control[] { Caption("触发键"), key, Caption("显示"), label, Caption("行"), row });
-            editor.Controls.Add(fields, 0, 2);
-            var actions = Bar();
-            actions.Controls.AddRange(new Control[] { ButtonFor("新增", () => Apply(false)), ButtonFor("更新所选", () => Apply(true)), ButtonFor("删除", Remove), ButtonFor("同一行左移", () => MoveKey(-1)), ButtonFor("同一行右移", () => MoveKey(1)) });
-            editor.Controls.Add(actions, 0, 3);
-            bindings.SelectedIndexChanged += (s, e) =>
+            OnClick("AddKey", () => ApplyKey(false));
+            OnClick("UpdateKey", () => ApplyKey(true));
+            OnClick("RemoveKey", () =>
             {
-                var k = Selected();
-                if (k == null)
-                    return;
-                key.SelectedItem = choices.FirstOrDefault(c => c.Code == k.Code);
-                label.Text = k.Label;
-                row.Value = k.Row;
-            };
+                prefs.Keys.Remove((Binding)keyList.SelectedItem);
+                RefreshList(null);
+                ApplyChanges();
+            });
+            OnClick("Earlier", () => Move(-1));
+            OnClick("Later", () => Move(1));
             RefreshList(null);
-            var mb = Stack(mouse);
-            var show = new CheckBox
+            var group = Control<StackPanel>("MouseButtons");
+            var show = Control<CheckBox>("MouseEnabled");
+            show.IsChecked = prefs.Mouse;
+            group.IsEnabled = prefs.Mouse;
+            RoutedEventHandler toggle = (s, e) =>
             {
-                Text = "显示鼠标",
-                Checked = prefs.Mouse,
-                AutoSize = true
+                prefs.Mouse = show.IsChecked == true;
+                group.IsEnabled = prefs.Mouse;
+                ApplyChanges();
             };
-            Line(mb, show);
-            var buttons = new FlowLayoutPanel
-            {
-                AutoSize = true,
-                FlowDirection = FlowDirection.TopDown,
-                WrapContents = false,
-                Enabled = prefs.Mouse
-            };
-            mb.Controls.Add(buttons);
-            var names = new[]
+            show.Checked += toggle;
+            show.Unchecked += toggle;
+            string[] names =
             {
                 "左键",
                 "右键",
                 "中键（按下滚轮）",
-                "侧键 M4",
-                "侧键 M5"
+                "后退侧键 · M4",
+                "前进侧键 · M5"
             };
             for (int i = 0; i < names.Length; i++)
             {
                 int n = i;
-                var cb = new CheckBox
+                var item = new CheckBox
                 {
-                    Text = names[i],
-                    AutoSize = true,
-                    Checked = prefs.Buttons[i]
+                    Content = names[n],
+                    IsChecked = prefs.Buttons[n],
+                    Style = (Style)root.FindResource("Toggle"),
+                    Margin = new Thickness(0, 9, 0, 9)
                 };
-                buttons.Controls.Add(cb);
-                cb.CheckedChanged += (s, e) =>
+                RoutedEventHandler update = (s, e) =>
                 {
-                    prefs.Buttons[n] = cb.Checked;
-                    changed();
+                    prefs.Buttons[n] = item.IsChecked == true;
+                    ApplyChanges();
                 };
+                item.Checked += update;
+                item.Unchecked += update;
+                group.Children.Add(item);
             }
 
-            show.CheckedChanged += (s, e) =>
+            UpdatePreview();
+        }
+
+        void OnClick(string name, Action action)
+        {
+            Control<Button>(name).Click += (s, e) => action();
+        }
+
+        void SetupSlider(string name, int value, Action<int> set)
+        {
+            var slider = Control<Slider>(name);
+            var readout = Control<TextBlock>(name + "Value");
+            slider.Value = value;
+            readout.Text = value + "%";
+            slider.ValueChanged += (s, e) =>
             {
-                prefs.Mouse = buttons.Enabled = show.Checked;
-                changed();
+                int v = (int)Math.Round(e.NewValue);
+                set(v);
+                readout.Text = v + "%";
+                ApplyChanges();
             };
         }
 
-        static FlowLayoutPanel Stack(Control host)
+        void ApplyChanges()
         {
-            var p = new FlowLayoutPanel
-            {
-                Dock = DockStyle.Fill,
-                AutoScroll = true,
-                Padding = new Padding(12),
-                FlowDirection = FlowDirection.TopDown,
-                WrapContents = false
-            };
-            host.Controls.Add(p);
-            return p;
+            changed();
+            UpdatePreview();
         }
 
-        static FlowLayoutPanel Bar()
+        void UpdatePreview()
         {
-            return new FlowLayoutPanel
+            var preview = Control<Rectangle>("Preview");
+            var visual = (FrameworkElement)overlay.Content;
+            visual.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            preview.Fill = new VisualBrush(visual)
             {
-                AutoSize = true,
-                WrapContents = true,
-                Dock = DockStyle.Fill,
-                Margin = new Padding(0, 4, 0, 4)
+                Stretch = Stretch.Uniform
             };
-        }
-
-        static void Line(Control host, params Control[] items)
-        {
-            var p = Bar();
-            p.Controls.AddRange(items);
-            host.Controls.Add(p);
-        }
-
-        static Label Caption(string text)
-        {
-            return new Label
-            {
-                Text = text,
-                AutoSize = true,
-                Margin = new Padding(3, 7, 5, 3)
-            };
-        }
-
-        static Button ButtonFor(string text, Action a)
-        {
-            var b = new Button
-            {
-                Text = text,
-                AutoSize = true
-            };
-            b.Click += (s, e) => a();
-            return b;
-        }
-
-        void Slider(Control host, string title, int min, int max, int value, Action<int> set)
-        {
-            var t = new TrackBar
-            {
-                Minimum = min,
-                Maximum = max,
-                Value = value,
-                Width = 245,
-                TickFrequency = 10,
-                SmallChange = 1,
-                LargeChange = 5
-            };
-            var display = Caption(value + "%");
-            Line(host, Caption(title), t, display);
-            t.ValueChanged += (s, e) =>
-            {
-                display.Text = t.Value + "%";
-                set(t.Value);
-                changed();
-            };
-        }
-
-        Binding Selected()
-        {
-            return bindings.SelectedItem as Binding;
+            preview.Opacity = prefs.Opacity / 100.0;
+            preview.Width = visual.DesiredSize.Width * 0.76;
+            preview.Height = visual.DesiredSize.Height * 0.76;
+            Control<TextBlock>("EmptyPreview").Visibility = prefs.Keys.Count == 0 && !(prefs.Mouse && prefs.Buttons.Any(b => b)) ? Visibility.Visible : Visibility.Collapsed;
         }
 
         void RefreshList(Binding selected)
         {
-            bindings.BeginUpdate();
-            bindings.Items.Clear();
-            foreach (var k in prefs.Keys.OrderBy(b => b.Row))
-                bindings.Items.Add(k);
-            bindings.EndUpdate();
+            keyList.ItemsSource = prefs.Keys.OrderBy(k => k.Row).ToArray();
+            keyList.SelectedItem = selected;
             if (selected != null)
-                bindings.SelectedItem = selected;
+                keyList.ScrollIntoView(selected);
+            UpdateActions();
         }
 
-        void Apply(bool update)
+        void UpdateActions()
         {
-            var old = Selected();
-            if (update && old == null)
+            var k = keyList.SelectedItem as Binding;
+            var siblings = prefs.Keys.Where(x => k != null && x.Row == k.Row).ToList();
+            int at = siblings.IndexOf(k);
+            Control<Button>("Earlier").IsEnabled = at > 0;
+            Control<Button>("Later").IsEnabled = at >= 0 && at + 1 < siblings.Count;
+            Control<Button>("RemoveKey").IsEnabled = Control<Button>("UpdateKey").IsEnabled = k != null;
+        }
+
+        void ApplyKey(bool editing)
+        {
+            var selected = keyList.SelectedItem as Binding;
+            if (trigger.SelectedItem == null || (editing && selected == null))
                 return;
-            var c = (Choice)key.SelectedItem;
-            if (c == null)
-                return;
-            if (prefs.Keys.Any(k => k.Code == c.Code && (!update || k != old)))
+            int code = (int)(Keys)trigger.SelectedItem;
+            if (prefs.Keys.Any(k => k.Code == code && (!editing || k != selected)))
             {
-                MessageBox.Show(this, "这个触发键已在面板中。选中已有映射后可以更新它。", "Screen Key");
+                Control<TextBlock>("KeyError").Text = "这个触发键已在面板中。请选择已有键位进行更新。";
                 return;
             }
 
-            var target = update ? old : new Binding();
-            target.Code = c.Code;
-            target.Label = String.IsNullOrWhiteSpace(label.Text) ? Preferences.KeyName(c.Code) : label.Text.Trim();
-            target.Row = (int)row.Value;
-            if (!update)
-                prefs.Keys.Add(target);
-            RefreshList(target);
-            changed();
+            var kNew = editing ? selected : new Binding();
+            kNew.Code = code;
+            kNew.Row = (int)row.SelectedItem;
+            kNew.Label = string.IsNullOrWhiteSpace(label.Text) ? Preferences.KeyName(code) : label.Text.Trim();
+            if (!editing)
+                prefs.Keys.Add(kNew);
+            RefreshList(kNew);
+            ApplyChanges();
         }
 
-        void Remove()
+        void Move(int step)
         {
-            var selected = Selected();
-            if (selected == null)
+            var selected = (Binding)keyList.SelectedItem;
+            var siblings = prefs.Keys.Where(k => k.Row == selected.Row).ToList();
+            int next = siblings.IndexOf(selected) + step;
+            if (next < 0 || next >= siblings.Count)
                 return;
-            prefs.Keys.Remove(selected);
-            RefreshList(null);
-            changed();
-        }
-
-        void MoveKey(int step)
-        {
-            var selected = Selected();
-            if (selected == null)
-                return;
-            var inRow = prefs.Keys.Where(k => k.Row == selected.Row).ToList();
-            int to = inRow.IndexOf(selected) + step;
-            if (to < 0 || to >= inRow.Count)
-                return;
-            int a = prefs.Keys.IndexOf(selected), b = prefs.Keys.IndexOf(inRow[to]);
+            int a = prefs.Keys.IndexOf(selected), b = prefs.Keys.IndexOf(siblings[next]);
             prefs.Keys[a] = prefs.Keys[b];
             prefs.Keys[b] = selected;
             RefreshList(selected);
-            changed();
+            ApplyChanges();
         }
     }
 }

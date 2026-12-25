@@ -2,11 +2,15 @@
 
 Screen Key 是一个独立的 Windows 桌面键鼠面板。它在桌面或普通应用上方显示你选中的按键，按下时点亮，松开时复原。键帽周围透明，鼠标可以穿过面板。
 
-[下载安装包](https://github.com/Arie328/screen-key/releases/download/v1.0.0/ScreenKey-1.0.0-Setup.exe) · [全部版本与校验文件](https://github.com/Arie328/screen-key/releases)
+[下载安装包](https://github.com/Arie328/screen-key/releases/download/v1.1.0/ScreenKey-1.1.0-Setup.exe) · [全部版本与校验文件](https://github.com/Arie328/screen-key/releases)
+
+## 设置窗口
+
+![设置窗口中的实时预览、三套主题、透明度和大小调节](docs/settings.png)
 
 ## 安装和设置
 
-1. 在 Windows 10 或 11 上运行 `ScreenKey-1.0.0-Setup.exe`。安装在当前用户目录，安装结束时勾选 **Launch Screen Key** 即可启动。
+1. 在 Windows 10 或 11 上运行 `ScreenKey-1.1.0-Setup.exe`。安装在当前用户目录，安装结束时勾选 **Launch Screen Key** 即可启动。
 2. 默认面板在主屏幕右下角。双击通知区域的键盘图标，或再次从开始菜单打开 **Screen Key**，即可进入设置。
 3. 在 **外观与位置** 调整不透明度（15%–100%）、大小（50%–200%）和主题，变化立即生效。勾选 **解锁位置** 后可以拖动键帽，关闭设置会重新锁定面板。
 4. 在 **键位映射** 选择触发键、填写显示文字并指定行号，点击 **新增**。例如选择 `Space`、填入“跳跃”，即可在按空格时点亮“跳跃”。选中已有键可以更新、删除或在行内左右移动。映射仅用于显示。

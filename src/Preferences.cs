@@ -13,6 +13,14 @@ namespace ScreenKey
         public string Label { get; set; }
         public int Row { get; set; }
 
+        public string DisplayCode
+        {
+            get
+            {
+                return ((Forms.Keys)Code).ToString();
+            }
+        }
+
         public Binding()
         {
         }
@@ -163,6 +171,15 @@ namespace ScreenKey
                     var p = (Preferences)new XmlSerializer(typeof(Preferences)).Deserialize(stream);
                     p.Opacity = Math.Max(15, Math.Min(100, p.Opacity));
                     p.Scale = Math.Max(50, Math.Min(200, p.Scale));
+                    string[] previousThemes =
+                    {
+                        "暗色描边",
+                        "浅色描边",
+                        "霓虹青"
+                    };
+                    int previousTheme = Array.IndexOf(previousThemes, p.Theme);
+                    if (previousTheme >= 0)
+                        p.Theme = Themes[previousTheme];
                     if (!Themes.Contains(p.Theme))
                         p.Theme = Themes[0];
                     if (p.Buttons == null || p.Buttons.Length != 5)
