@@ -3,6 +3,8 @@ using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Markup;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -38,7 +40,7 @@ namespace ScreenKey
             this.prefs = prefs;
             this.overlay = overlay;
             this.changed = changed;
-            Title = "Screen Key · 桌面键鼠设置";
+            Title = "键映 · 桌面键鼠设置";
             Width = Math.Min(840, SystemParameters.WorkArea.Width);
             Height = Math.Min(675, SystemParameters.WorkArea.Height);
             MinWidth = Math.Min(635, Width);
@@ -191,6 +193,37 @@ namespace ScreenKey
         {
             var slider = Control<Slider>(name);
             var readout = Control<TextBlock>(name + "Value");
+            Track track = null;
+            double grabOffset = 0;
+            Action<MouseEventArgs> scrub = pointer =>
+            {
+                double position = track.ValueFromPoint(pointer.GetPosition(track));
+                slider.Value = Math.Round(position - grabOffset);
+            };
+            slider.PreviewMouseLeftButtonDown += (s, e) =>
+            {
+                track = slider.Template.FindName("PART_Track", slider) as Track;
+                if (track == null || !slider.CaptureMouse()) return;
+                slider.Focus();
+                var thumb = track.Thumb;
+                var onThumb = new Rect(thumb.RenderSize).Contains(e.GetPosition(thumb));
+                grabOffset = onThumb ? track.ValueFromPoint(e.GetPosition(track)) - slider.Value : 0;
+                scrub(e);
+                e.Handled = true;
+            };
+            slider.PreviewMouseMove += (s, e) =>
+            {
+                if (!slider.IsMouseCaptured || e.LeftButton != MouseButtonState.Pressed) return;
+                scrub(e);
+                e.Handled = true;
+            };
+            slider.PreviewMouseLeftButtonUp += (s, e) =>
+            {
+                if (!slider.IsMouseCaptured) return;
+                scrub(e);
+                slider.ReleaseMouseCapture();
+                e.Handled = true;
+            };
             slider.Value = value;
             readout.Text = value + "%";
             slider.ValueChanged += (s, e) =>
@@ -198,12 +231,15 @@ namespace ScreenKey
                 int v = (int)Math.Round(e.NewValue);
                 set(v);
                 readout.Text = v + "%";
-                ApplyChanges();
+                overlay.ApplyAppearance();
+                changed();
+                UpdatePreview();
             };
         }
 
         void ApplyChanges()
         {
+            overlay.Rebuild();
             changed();
             UpdatePreview();
         }
@@ -213,10 +249,9 @@ namespace ScreenKey
             var preview = Control<Rectangle>("Preview");
             var visual = (FrameworkElement)overlay.Content;
             visual.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-            preview.Fill = new VisualBrush(visual)
-            {
-                Stretch = Stretch.Uniform
-            };
+            var brush = preview.Fill as VisualBrush;
+            if (brush == null || brush.Visual != visual)
+                preview.Fill = new VisualBrush(visual) { Stretch = Stretch.Uniform };
             preview.Opacity = prefs.Opacity / 100.0;
             preview.Width = visual.DesiredSize.Width * 0.76;
             preview.Height = visual.DesiredSize.Height * 0.76;

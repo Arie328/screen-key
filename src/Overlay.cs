@@ -187,6 +187,7 @@ namespace ScreenKey
             ink = ColorBrush(Racing ? "#FFFFFF" : Cream ? "#4C392D" : "#BEFCF6");
             accent = ColorBrush(Racing ? "#EBCE51" : Cream ? "#EF997C" : "#DE97FF");
             activeInk = ColorBrush("#28202C");
+            var peach = prefs.Theme == PeachTheme.Name ? new PeachTheme(highlights) : null;
             highlights.Clear();
             lit.Clear();
             var panel = new StackPanel
@@ -206,18 +207,28 @@ namespace ScreenKey
                 };
                 keyboard.Children.Add(line);
                 foreach (var key in row)
-                    line.Children.Add(Keycap(key));
+                    line.Children.Add(peach == null ? Keycap(key) : peach.Keycap(key));
             }
 
             if (prefs.Mouse && prefs.Buttons.Any(b => b))
-                panel.Children.Add(MouseDrawing());
-            panel.LayoutTransform = new ScaleTransform(prefs.Scale / 100.0, prefs.Scale / 100.0);
+                panel.Children.Add(peach == null ? MouseDrawing() : peach.Mouse(prefs.Buttons));
             Content = panel;
-            Opacity = prefs.Opacity / 100.0;
-            Place();
+            ApplyAppearance();
             Poll();
         }
 
+        internal void ApplyAppearance()
+        {
+            var panel = (FrameworkElement)Content;
+            var scale = prefs.Scale / 100.0;
+            var transform = panel.LayoutTransform as ScaleTransform;
+            if (transform == null || transform.ScaleX != scale)
+            {
+                panel.LayoutTransform = new ScaleTransform(scale, scale);
+                Place();
+            }
+            Opacity = prefs.Opacity / 100.0;
+        }
         void Place()
         {
             var area = SystemParameters.WorkArea;

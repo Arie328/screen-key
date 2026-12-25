@@ -57,7 +57,7 @@ namespace ScreenKey
         {
             "竞速线框",
             "复古奶油",
-            "午夜霓虹"
+            "午夜霓虹", PeachTheme.Name
         };
         public static Preferences Default()
         {

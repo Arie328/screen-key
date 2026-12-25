@@ -27,6 +27,58 @@ namespace ScreenKey
             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         }
 
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
+        [System.Runtime.InteropServices.DllImport("user32.dll")]
+        static extern IntPtr WindowFromPoint(System.Drawing.Point point);
+
+        static void PumpInput()
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                System.Threading.Thread.Sleep(12);
+                Forms.Application.DoEvents();
+            }
+        }
+
+        // Opt-in desktop integration test. Drive a held pointer only over our own window.
+        static void Drag(Settings f, Slider slider, bool fromThumb)
+        {
+            var track = (System.Windows.Controls.Primitives.Track)slider.Template.FindName("PART_Track", slider);
+            var original = Forms.Cursor.Position;
+            Func<double, System.Drawing.Point> pointAt = fraction =>
+            {
+                var half = track.Thumb.ActualWidth / 2;
+                var p = track.PointToScreen(new Point(half + (track.ActualWidth - 2 * half) * fraction, track.ActualHeight / 2));
+                return new System.Drawing.Point((int)Math.Round(p.X), (int)Math.Round(p.Y));
+            };
+            var start = pointAt(fromThumb ? (slider.Value - slider.Minimum) / (slider.Maximum - slider.Minimum) : 0.18);
+            var handle = new System.Windows.Interop.WindowInteropHelper(f).Handle;
+            if (WindowFromPoint(start) != handle || Forms.Control.MouseButtons != Forms.MouseButtons.None)
+                throw new Exception("Test slider is covered or the mouse is busy at " + start + " (expected window " + handle + ", found " + WindowFromPoint(start) + ").");
+            Forms.Cursor.Position = start;
+            PumpInput();
+            mouse_event(2, 0, 0, 0, UIntPtr.Zero);
+            try
+            {
+                PumpInput();
+                foreach (var fraction in new[] { 0.37, 0.72, 0.51, 1.0, 0.0 })
+                {
+                    Forms.Cursor.Position = pointAt(fraction);
+                    PumpInput();
+                    var expected = slider.Minimum + (slider.Maximum - slider.Minimum) * fraction;
+                    if (!slider.IsMouseCaptured || Math.Abs(expected - slider.Value) > 1)
+                        throw new Exception("Drag failed on " + slider.Name + " at " + fraction + ": " + slider.Value + ", captured=" + slider.IsMouseCaptured + ", cursor=" + Forms.Cursor.Position + ", expected=" + pointAt(fraction));
+                }
+            }
+            finally
+            {
+                mouse_event(4, 0, 0, 0, UIntPtr.Zero);
+                PumpInput();
+                Forms.Cursor.Position = original;
+            }
+            Check(!slider.IsMouseCaptured, slider.Name + (fromThumb ? " thumb" : " track") + " drag, reverse, endpoints and release");
+        }
         static void Capture(Settings settings, string path)
         {
             settings.UpdateLayout();
@@ -60,11 +112,7 @@ namespace ScreenKey
             var overlay = new Overlay(p, down.Contains);
             bool changed = false;
             string cache = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"), "settings.xml");
-            var f = new Settings(p, overlay, () =>
-            {
-                changed = true;
-                overlay.Rebuild();
-            });
+            var f = new Settings(p, overlay, () => changed = true);
             try
             {
                 overlay.Show();
@@ -81,8 +129,40 @@ namespace ScreenKey
                 down.Clear();
                 overlay.Poll();
                 Check(w.Background == idle, "release highlight");
-                if (args.Length == 1)
+                if (args.Contains("--drag"))
+                {
+                    f.Topmost = true;
+                    f.Activate();
+                    PumpInput();
+                    foreach (string name in new[] { "Alpha", "Zoom" })
+                    {
+                        Drag(f, f.Control<Slider>(name), true);
+                        Drag(f, f.Control<Slider>(name), false);
+                    }
+                }
+                else if (args.Length == 1)
                     Capture(f, args[0]);
+                var themes = f.Control<Panel>("ThemeCards");
+                ((RadioButton)themes.Children[3]).IsChecked = true;
+                var peachParts = Tiles((DependencyObject)overlay.Content).ToDictionary(k => (int)k.Tag);
+                down.Add(87);
+                down.Add(1);
+                overlay.Poll();
+                var left = (System.Windows.Shapes.Path)peachParts[1];
+                var right = (System.Windows.Shapes.Path)peachParts[2];
+                Check(left.Fill != right.Fill && peachParts[87] is Canvas, "peach keycaps and independent mouse highlight");
+                if (args.Length == 1 && args[0] != "--drag")
+                {
+                    overlay.UpdateLayout();
+                    var visual = (FrameworkElement)overlay.Content;
+                    var image = new RenderTargetBitmap((int)Math.Ceiling(visual.ActualWidth * 2), (int)Math.Ceiling(visual.ActualHeight * 2), 192, 192, PixelFormats.Pbgra32);
+                    image.Render(visual);
+                    var encoder = new PngBitmapEncoder();
+                    encoder.Frames.Add(BitmapFrame.Create(image));
+                    using (var output = File.Create(Path.Combine(Path.GetDirectoryName(args[0]), "theme-4.png"))) encoder.Save(output);
+                }
+                down.Clear(); overlay.Poll();
+                Check(left.Fill == right.Fill && peachParts.Count == 20, "peach released layout and key count");
                 f.Control<Slider>("Alpha").Value = 47;
                 f.Control<Slider>("Zoom").Value = 140;
                 ((RadioButton)f.Control<Panel>("ThemeCards").Children[2]).IsChecked = true;

@@ -6,9 +6,10 @@ using System.Threading;
 using System.Windows.Forms;
 using System.Reflection;
 
-[assembly: AssemblyTitle("Screen Key")]
-[assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.1.0.0")]
+[assembly: AssemblyTitle("键映")]
+[assembly: AssemblyProduct("键映")]
+[assembly: AssemblyVersion("1.1.1.0")]
+[assembly: AssemblyFileVersion("1.1.1.0")]
 namespace ScreenKey
 {
     static class Program
@@ -75,7 +76,7 @@ namespace ScreenKey
             tray = new NotifyIcon
             {
                 Icon = appIcon,
-                Text = "Screen Key · 双击打开设置",
+                Text = "键映 · 双击打开设置",
                 ContextMenuStrip = menu,
                 Visible = true
             };
@@ -94,11 +95,7 @@ namespace ScreenKey
         {
             if (settings == null)
             {
-                settings = new Settings(prefs, overlay, () =>
-                {
-                    dirty = true;
-                    overlay.Rebuild();
-                });
+                settings = new Settings(prefs, overlay, () => dirty = true);
                 settings.Closed += (s, e) => settings = null;
             }
 
@@ -119,7 +116,7 @@ namespace ScreenKey
             {
                 if (!(ex is IOException || ex is UnauthorizedAccessException))
                     throw;
-                tray.ShowBalloonTip(4000, "Screen Key", "设置保存失败：" + ex.Message, ToolTipIcon.Warning);
+                tray.ShowBalloonTip(4000, "键映", "设置保存失败：" + ex.Message, ToolTipIcon.Warning);
             }
         }
 
