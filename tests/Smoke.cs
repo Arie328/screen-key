@@ -129,6 +129,91 @@ namespace ScreenKey
             }
         }
 
+        static byte[] MousePng(Overlay overlay)
+        {
+            overlay.UpdateLayout();
+            var mouse = ((StackPanel)overlay.Content).Children.OfType<Canvas>().Single();
+            var image = new RenderTargetBitmap((int)mouse.ActualWidth * 3, (int)mouse.ActualHeight * 3, 288, 288, PixelFormats.Pbgra32);
+            var drawing = new DrawingVisual();
+            var bounds = new Rect(0, 0, mouse.ActualWidth, mouse.ActualHeight);
+            var brush = new VisualBrush(mouse)
+            {
+                Stretch = Stretch.Uniform
+            };
+            using (var context = drawing.RenderOpen())
+                context.DrawRectangle(brush, null, bounds);
+            image.Render(drawing);
+            var pixels = new byte[image.PixelWidth * image.PixelHeight * 4];
+            image.CopyPixels(pixels, image.PixelWidth * 4, 0);
+            Check(pixels.Where((value, index) => index % 4 == 3).Any(alpha => alpha != 0), "mouse preview contains visible pixels");
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(image));
+            using (var output = new MemoryStream())
+            {
+                encoder.Save(output);
+                return output.ToArray();
+            }
+        }
+
+        static void CatMouseStates(Overlay overlay, Preferences prefs, HashSet<int> down, string previewPath)
+        {
+            int[] codes = { 1, 2, 4 };
+            string[] names = { "idle", "left", "right", null, "middle", null, null, null };
+            var states = new byte[8][];
+            for (int mask = 0; mask < 8; mask++)
+            {
+                down.Clear();
+                for (int slot = 0; slot < 3; slot++)
+                    if ((mask & (1 << slot)) != 0)
+                        down.Add(codes[slot]);
+                overlay.Poll();
+                states[mask] = OverlayPng(overlay);
+                if (previewPath != null && names[mask] != null)
+                    File.WriteAllBytes(Path.Combine(Path.GetDirectoryName(previewPath), "cat-mouse-" + names[mask] + ".png"), MousePng(overlay));
+            }
+
+            Check(states.Select(Convert.ToBase64String).Distinct().Count() == 8, "mochi cat has eight distinct mouse combinations");
+            for (int from = 0; from < 8; from++)
+                for (int to = 0; to < 8; to++)
+                {
+                    foreach (int mask in new[] { from, to })
+                    {
+                        down.Clear();
+                        for (int slot = 0; slot < 3; slot++)
+                            if ((mask & (1 << slot)) != 0)
+                                down.Add(codes[slot]);
+                        overlay.Poll();
+                    }
+
+                    if (!states[to].SequenceEqual(OverlayPng(overlay)))
+                        throw new Exception("Mochi cat mouse transition " + from + " -> " + to);
+                }
+            Check(true, "mochi cat all 64 press and release transitions");
+
+            for (int mask = 0; mask < 8; mask++)
+            {
+                down.Clear();
+                for (int slot = 0; slot < 3; slot++)
+                    prefs.Buttons[slot] = (mask & (1 << slot)) != 0;
+                overlay.Rebuild();
+                var idle = OverlayPng(overlay);
+                var mouseCodes = Tiles((DependencyObject)overlay.Content).Select(tile => (int)tile.Tag).Where(code => code < 8).OrderBy(code => code);
+                var enabledCodes = codes.Where((code, slot) => prefs.Buttons[slot]).OrderBy(code => code);
+                if (!mouseCodes.SequenceEqual(enabledCodes))
+                    throw new Exception("Mochi cat enabled mouse buttons " + mask);
+                for (int slot = 0; slot < 3; slot++)
+                    if (!prefs.Buttons[slot])
+                        down.Add(codes[slot]);
+                overlay.Poll();
+                if (!idle.SequenceEqual(OverlayPng(overlay)))
+                    throw new Exception("Mochi cat disabled mouse button changed the face " + mask);
+            }
+            Check(true, "mochi cat respects every left, right and middle button selection");
+            down.Clear();
+            prefs.Buttons[0] = prefs.Buttons[1] = prefs.Buttons[2] = true;
+            overlay.Rebuild();
+        }
+
         [STAThread]
         static int Main(string[] args)
         {
@@ -215,18 +300,7 @@ namespace ScreenKey
                     {
                         File.WriteAllBytes(Path.Combine(Path.GetDirectoryName(args[0]), "theme-" + (themeIndex + 1) + ".png"), bothDownImage);
                         if (themeIndex == 4 || themeIndex == 7 || themeIndex == 11)
-                        {
-                            var mouseCanvas = ((StackPanel)overlay.Content).Children.OfType<Canvas>().Single();
-                            var mouseImage = new RenderTargetBitmap((int)mouseCanvas.ActualWidth * 3, (int)mouseCanvas.ActualHeight * 3, 288, 288, PixelFormats.Pbgra32);
-                            var drawing = new DrawingVisual();
-                            using (var context = drawing.RenderOpen())
-                                context.DrawRectangle(new VisualBrush(mouseCanvas), null, new Rect(0, 0, mouseCanvas.ActualWidth, mouseCanvas.ActualHeight));
-                            mouseImage.Render(drawing);
-                            var encoder = new PngBitmapEncoder();
-                            encoder.Frames.Add(BitmapFrame.Create(mouseImage));
-                            using (var output = File.Create(Path.Combine(Path.GetDirectoryName(args[0]), "mouse-" + (themeIndex + 1) + ".png")))
-                                encoder.Save(output);
-                        }
+                            File.WriteAllBytes(Path.Combine(Path.GetDirectoryName(args[0]), "mouse-" + (themeIndex + 1) + ".png"), MousePng(overlay));
                     }
 
                     down.Clear();
@@ -246,6 +320,9 @@ namespace ScreenKey
                         down.Clear();
                         overlay.Poll();
                     }
+
+                    if (themeIndex == 4)
+                        CatMouseStates(overlay, p, down, args.Length == 1 && args[0] != "--drag" ? args[0] : null);
 
                     p.Buttons[3] = p.Buttons[4] = true;
                     overlay.Rebuild();

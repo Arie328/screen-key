@@ -332,15 +332,21 @@ namespace ScreenKey
         {
             var canvas = new Canvas
             {
-                Width = style >= 4 ? 112 : 104,
-                Height = 147,
+                Width = style == 0 ? 148 : style >= 4 ? 112 : 104,
+                Height = style == 0 ? 104 : 147,
                 Margin = new Thickness(11, 8, 1, 0),
                 VerticalAlignment = VerticalAlignment.Top
             };
             switch (style)
             {
                 case 0:
-                    Cat(canvas, enabled);
+                    var cat = Place(canvas, new Canvas
+                    {
+                        Width = 148,
+                        Height = 120,
+                        RenderTransform = new ScaleTransform(1, .84)
+                    });
+                    Cat(cat, enabled);
                     break;
                 case 1:
                     Honey(canvas, enabled);
@@ -365,38 +371,109 @@ namespace ScreenKey
                     break;
             }
 
-            RegisterButton(canvas, enabled, 3, 5, "M5,79 Q2,80 3,84 L5,93 Q7,97 10,92 L9,83 Q9,79 5,79Z", Mint);
-            RegisterButton(canvas, enabled, 4, 6, "M7,98 Q4,99 6,103 L8,111 Q11,115 13,110 L11,102 Q11,98 7,98Z", Mint);
+            if (style != 0)
+            {
+                RegisterButton(canvas, enabled, 3, 5, "M5,79 Q2,80 3,84 L5,93 Q7,97 10,92 L9,83 Q9,79 5,79Z", Mint);
+                RegisterButton(canvas, enabled, 4, 6, "M7,98 Q4,99 6,103 L8,111 Q11,115 13,110 L11,102 Q11,98 7,98Z", Mint);
+            }
             return canvas;
         }
 
         void Cat(Canvas c, bool[] enabled)
         {
-            Draw(c, "M32,95 Q23,109 31,122 Q39,131 61,128 Q78,127 79,113 L73,97Z", face, rim, 1.5);
-            Draw(c, "M78,116 C96,126 102,109 92,107 Q86,106 88,113", null, rim, 5);
-            Draw(c, "M78,116 C96,126 102,109 92,107 Q86,106 88,113", null, Cream, 2.5);
-            Draw(c, "M13,57 Q8,40 26,34 Q52,26 79,35 Q99,43 94,69 Q93,97 75,108 Q53,119 30,108 Q9,101 8,78 Q5,66 13,57Z", face, rim, 1.5);
-            RegisterButton(c, enabled, 0, 1, "M13,56 L15,25 Q14,17 21,20 L37,33 Q46,31 48,38 V53 Q39,63 23,61Z");
-            RegisterButton(c, enabled, 1, 2, "M55,38 Q59,31 67,33 L83,20 Q91,18 88,27 L92,56 Q78,64 64,60 L55,53Z");
-            Draw(c, "M22,27 Q20,26 24,40 L33,34Z M81,27 Q84,27 80,40 L71,34Z", Pink);
-            RegisterButton(c, enabled, 2, 4, "M51,40 Q56,40 56,47 V55 Q56,62 51,62 Q46,62 46,55 V47 Q46,40 51,40Z", Pink);
-            Dot(c, 28, 73, 8, 11, ink);
-            Dot(c, 68, 73, 8, 11, ink);
-            Dot(c, 29, 74, 2.5, 3, Cream);
-            Dot(c, 69, 74, 2.5, 3, Cream);
-            Dot(c, 17, 88, 14, 5, Pink);
-            Dot(c, 74, 88, 14, 5, Pink);
-            Draw(c, "M48,88 Q51,86 54,88 L51,92Z", Pink, rim, .8);
-            Draw(c, "M51,92 Q47,98 43,94 M51,92 Q55,98 59,94", null, ink, 1.2);
-            Draw(c, "M20,89 L11,87 M20,93 L11,95 M83,89 L92,87 M83,93 L92,95", null, rim, .8);
-            Draw(c, "M35,116 Q25,113 27,122 Q29,129 42,127 M65,116 Q77,113 77,122 Q75,129 63,127", face, rim, 1.1);
-            Draw(c, "M33,124 V127 M37,124 V128 M67,124 V128 M71,124 V127", null, shadow, .8);
-            var love = new Canvas();
-            Place(c, love);
-            Heart(love, 11, 18, Pink);
-            Heart(love, 94, 24, Pink);
-            love.Visibility = Visibility.Hidden;
-            WrapFeedback(1, love);
+            var ivory = ColorBrush("#FFF5E6");
+            var cocoa = ColorBrush("#754B36");
+            var apricot = ColorBrush("#FFC49C");
+            var coral = ColorBrush("#F3987E");
+            var pawPink = ColorBrush("#FFD1B7");
+            var wheelIdle = ColorBrush("#EFBEA0");
+            Draw(c, "M17,51 Q17,33 28,24 Q37,17 49,29 Q75,24 100,29 Q112,18 121,24 Q132,32 132,51 Q143,68 141,83 Q140,104 112,107 Q75,112 38,107 Q9,104 8,83 Q6,68 17,51Z", ivory, cocoa, 2.6);
+            Draw(c, "M28,32 Q30,27 35,30 L42,35 Q34,35 28,40Z M107,35 L114,30 Q119,27 122,33 L123,40Z", apricot);
+            Draw(c, "M29,77 L28,81 M36,78 L35,82 M113,78 L114,82 M120,77 L121,81", null, apricot, 2.8);
+
+            var openEyes = new Ellipse[2];
+            var winks = new Path[2];
+            var happyEyes = new Path[2];
+            var paws = new Path[2];
+            var toes = new Path[2];
+            var pads = new Canvas[2];
+            var hearts = new Canvas[2];
+            for (int side = 0; side < 2; side++)
+            {
+                int x = side == 0 ? 51 : 99;
+                openEyes[side] = Dot(c, x - 4.5, 62, 9, 11, cocoa);
+                winks[side] = Draw(c, side == 0 ? "M47,63 L55,68 L47,72" : "M103,63 L95,68 L103,72", null, cocoa, 2.7);
+                happyEyes[side] = Draw(c, Shape("M{0},68 C{0},62 {1},62 {1},68", x - 4.5, x + 4.5), null, cocoa, 2.7);
+                int pawX = side == 0 ? 38 : 111;
+                paws[side] = Draw(c, Shape("M{0},113 Q{1},113 {2},106 Q{3},95 {4},98 Q{5},100 {6},108 Q{7},114 {0},113Z", pawX, pawX - 13, pawX - 12, pawX - 11, pawX + 1, pawX + 12, pawX + 12, pawX + 11), ivory, cocoa, 2);
+                toes[side] = Draw(c, Shape("M{0},109 V112 M{1},109 V112", pawX - 4, pawX + 2), null, ColorBrush("#BA8B70"), 1.2);
+                pads[side] = Place(c, new Canvas());
+                Dot(pads[side], pawX - 3.5, 105, 7, 5, coral);
+                Dot(pads[side], pawX - 7, 102, 2.7, 3, coral);
+                Dot(pads[side], pawX - 1.5, 100, 3, 3.3, coral);
+                Dot(pads[side], pawX + 4, 102, 2.7, 3, coral);
+                hearts[side] = Place(c, new Canvas());
+                Heart(hearts[side], side == 0 ? 14 : 136, 26, coral);
+                Draw(hearts[side], side == 0 ? "M5,18 L2,15 M11,15 L10,11" : "M139,15 L140,11 M144,18 L147,15", null, cocoa, 1.3);
+                if (enabled[side])
+                    paws[side].Tag = side == 0 ? 1 : 2;
+            }
+
+            var smile = Place(c, new Canvas());
+            Draw(smile, "M70,82 C71,92 79,92 80,82", coral, cocoa, 1.8);
+            Draw(c, "M68,77 C66,83 74,85 75,79 C76,85 84,83 82,77", null, cocoa, 2.1);
+            Path wheel = null;
+            var wheelRays = Place(c, new Canvas());
+            if (enabled[2])
+            {
+                wheel = Draw(c, "M75,21 Q81,21 81,28 V31 Q81,38 75,38 Q69,38 69,31 V28 Q69,21 75,21Z", wheelIdle, cocoa, 1.7);
+                wheel.Tag = 4;
+                Draw(wheelRays, "M71,16 L69,12 M79,16 L81,12", null, coral, 1.8);
+            }
+
+            // Every expression is derived from all held buttons, so releases also
+            // restore the correct face while another mouse button is still held.
+            var held = new bool[3];
+            Action refresh = () =>
+            {
+                for (int side = 0; side < 2; side++)
+                {
+                    openEyes[side].Visibility = held[side] || held[2] ? Visibility.Hidden : Visibility.Visible;
+                    winks[side].Visibility = held[side] && !held[2] ? Visibility.Visible : Visibility.Hidden;
+                    happyEyes[side].Visibility = held[2] ? Visibility.Visible : Visibility.Hidden;
+                    paws[side].Fill = held[side] ? pawPink : ivory;
+                    toes[side].Visibility = held[side] ? Visibility.Hidden : Visibility.Visible;
+                    pads[side].Visibility = held[side] ? Visibility.Visible : Visibility.Hidden;
+                    hearts[side].Visibility = held[side] ? Visibility.Visible : Visibility.Hidden;
+                }
+
+                smile.Visibility = held[2] ? Visibility.Visible : Visibility.Hidden;
+                wheelRays.Visibility = held[2] ? Visibility.Visible : Visibility.Hidden;
+                if (wheel != null)
+                    wheel.Fill = held[2] ? coral : wheelIdle;
+            };
+            for (int slot = 0; slot < 3; slot++)
+            {
+                int button = slot;
+                if (enabled[button])
+                    highlights[button == 2 ? 4 : button + 1] = down =>
+                    {
+                        held[button] = down;
+                        refresh();
+                    };
+            }
+
+            refresh();
+            for (int side = 0; side < 2; side++)
+            {
+                if (!enabled[side + 3])
+                    continue;
+                int x = side == 0 ? 10 : 138;
+                var extra = Draw(c, Shape("M{0},104 Q{1},104 {1},109 V111 Q{1},116 {0},116 Q{2},116 {2},111 V109 Q{2},104 {0},104Z", x, x + 4, x - 4), ivory, cocoa, 1.5);
+                int code = side + 5;
+                extra.Tag = code;
+                highlights[code] = down => extra.Fill = down ? coral : ivory;
+            }
         }
 
         void Honey(Canvas c, bool[] enabled)
