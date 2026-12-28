@@ -1,4 +1,4 @@
-﻿param([switch]$Installer, [switch]$Test, [string]$PreviewPath)
+﻿param([switch]$Installer, [switch]$Test, [switch]$Profile, [string]$PreviewPath)
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 $framework = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
@@ -21,4 +21,10 @@ if ($Test) {
     if ($LASTEXITCODE) { throw 'Smoke test compilation failed.' }
     if ($PreviewPath) { & "$out\Smoke.exe" $PreviewPath } else { & "$out\Smoke.exe" }
     if ($LASTEXITCODE) { throw 'Smoke tests failed.' }
+}
+if ($Profile) {
+    & "$framework\csc.exe" /nologo /target:exe /main:ScreenKey.DesktopProbe /win32manifest:packaging\app.manifest "/out:$out\DesktopProbe.exe" /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Xaml.dll @refs @resources @files tests\DesktopProbe.cs
+    if ($LASTEXITCODE) { throw 'Desktop probe compilation failed.' }
+    & "$out\DesktopProbe.exe"
+    if ($LASTEXITCODE) { throw 'Desktop probe failed.' }
 }

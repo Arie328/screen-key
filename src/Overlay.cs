@@ -26,17 +26,22 @@ namespace ScreenKey
         {
             Interval = 16
         };
+        KeyboardNotifications keyboard;
+        readonly bool nativeInput;
+        long lastKeyboardSample;
+        int[] keyboardCodes = new int[0], mouseCodes = new int[0];
         Brush face, outline, ink, accent, activeInk;
         public bool Moving { get; private set; }
 
         public Action PositionSaved;
-        public Overlay(Preferences prefs) : this(prefs, key => (GetAsyncKeyState(key) & 0x8000) != 0)
+        public Overlay(Preferences prefs) : this(prefs, key => (GetAsyncKeyState(key) & 0x8000) != 0, true)
         {
         }
 
-        internal Overlay(Preferences prefs, Func<int, bool> isDown)
+        internal Overlay(Preferences prefs, Func<int, bool> isDown, bool nativeInput = false)
         {
             this.isDown = isDown;
+            this.nativeInput = nativeInput;
             this.prefs = prefs;
             WindowStyle = WindowStyle.None;
             AllowsTransparency = true;
@@ -46,7 +51,13 @@ namespace ScreenKey
             ShowActivated = false;
             ResizeMode = ResizeMode.NoResize;
             SizeToContent = SizeToContent.WidthAndHeight;
-            SourceInitialized += (s, e) => InputMode();
+            SourceInitialized += (s, e) =>
+            {
+                InputMode();
+                if (nativeInput)
+                    keyboard = new KeyboardNotifications((HwndSource)PresentationSource.FromVisual(this), KeyboardChanged, () => Sample(keyboardCodes));
+                ConfigureInput();
+            };
             MouseLeftButtonDown += (s, e) =>
             {
                 if (!Moving)
@@ -57,12 +68,28 @@ namespace ScreenKey
                 if (PositionSaved != null)
                     PositionSaved();
             };
-            timer.Tick += (s, e) => Poll();
+            timer.Tick += (s, e) =>
+            {
+                Sample(mouseCodes);
+                long now = System.Diagnostics.Stopwatch.GetTimestamp();
+                if (keyboard == null || !keyboard.Active || now - lastKeyboardSample >= System.Diagnostics.Stopwatch.Frequency / 4)
+                {
+                    Sample(keyboardCodes);
+                    lastKeyboardSample = now;
+                }
+            };
             IsVisibleChanged += (s, e) =>
             {
-                timer.Enabled = IsVisible;
+                ConfigureInput();
+                if (IsVisible)
+                    Poll();
             };
-            Closed += (s, e) => timer.Dispose();
+            Closed += (s, e) =>
+            {
+                timer.Dispose();
+                if (keyboard != null)
+                    keyboard.Dispose();
+            };
             Rebuild();
         }
 
@@ -212,6 +239,9 @@ namespace ScreenKey
 
             if (prefs.Mouse && prefs.Buttons.Any(b => b))
                 panel.Children.Add(peach == null ? MouseDrawing() : peach.Mouse(prefs.Buttons));
+            keyboardCodes = highlights.Keys.Where(code => code >= 8).ToArray();
+            mouseCodes = highlights.Keys.Where(code => code < 8).ToArray();
+            ConfigureInput();
             Content = panel;
             ApplyAppearance();
             Poll();
@@ -227,8 +257,10 @@ namespace ScreenKey
                 panel.LayoutTransform = new ScaleTransform(scale, scale);
                 Place();
             }
+
             Opacity = prefs.Opacity / 100.0;
         }
+
         void Place()
         {
             var area = SystemParameters.WorkArea;
@@ -246,18 +278,47 @@ namespace ScreenKey
             Top = y;
         }
 
+        void ConfigureInput()
+        {
+            if (keyboard != null)
+                keyboard.SetActive(IsVisible && keyboardCodes.Length != 0);
+            bool fastSampling = mouseCodes.Length != 0 || (keyboardCodes.Length != 0 && (keyboard == null || !keyboard.Active));
+            timer.Interval = fastSampling ? 16 : 250;
+            timer.Enabled = nativeInput && IsVisible && (mouseCodes.Length != 0 || keyboardCodes.Length != 0);
+        }
+
+        void KeyboardChanged(int key, bool down)
+        {
+            if (!IsVisible)
+                return;
+            SetPressed(key, down);
+            // Generic modifier bindings mean either side of the physical modifier key.
+            if (key >= 160 && key <= 165)
+            {
+                int generic = 16 + (key - 160) / 2;
+                int left = 160 + 2 * (generic - 16);
+                SetPressed(generic, down || isDown(key == left ? left + 1 : left));
+            }
+        }
+
+        void SetPressed(int code, bool down)
+        {
+            Action<bool> update;
+            if (highlights.TryGetValue(code, out update) && (down ? lit.Add(code) : lit.Remove(code)))
+                update(down);
+        }
+
         internal void Poll()
         {
-            foreach (var entry in highlights)
+            Sample(keyboardCodes);
+            Sample(mouseCodes);
+        }
+
+        void Sample(int[] codes)
+        {
+            foreach (int code in codes)
             {
-                bool down = isDown(entry.Key);
-                if (down == lit.Contains(entry.Key))
-                    continue;
-                if (down)
-                    lit.Add(entry.Key);
-                else
-                    lit.Remove(entry.Key);
-                entry.Value(down);
+                SetPressed(code, isDown(code));
             }
         }
     }

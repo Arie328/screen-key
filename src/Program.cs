@@ -8,8 +8,8 @@ using System.Reflection;
 
 [assembly: AssemblyTitle("键映")]
 [assembly: AssemblyProduct("键映")]
-[assembly: AssemblyVersion("1.1.1.0")]
-[assembly: AssemblyFileVersion("1.1.1.0")]
+[assembly: AssemblyVersion("1.1.2.0")]
+[assembly: AssemblyFileVersion("1.1.2.0")]
 namespace ScreenKey
 {
     static class Program
@@ -53,13 +53,15 @@ namespace ScreenKey
         {
             Interval = 250
         };
+        readonly RegisteredWaitHandle settingsRequest;
+        volatile bool exiting;
         Settings settings;
         bool dirty;
         readonly Icon appIcon;
         public TrayContext(EventWaitHandle signal)
         {
             overlay = new Overlay(prefs);
-            overlay.PositionSaved = () => dirty = true;
+            overlay.PositionSaved = ScheduleSave;
             overlay.Show();
             menu.Items.Add("设置…", null, (s, e) => OpenSettings());
             var toggle = menu.Items.Add("隐藏面板", null, (s, e) =>
@@ -81,13 +83,25 @@ namespace ScreenKey
                 Visible = true
             };
             tray.DoubleClick += (s, e) => OpenSettings();
+            settingsRequest = ThreadPool.RegisterWaitForSingleObject(signal, (state, timedOut) =>
+            {
+                if (!exiting)
+                    overlay.Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        if (!exiting)
+                            OpenSettings();
+                    }));
+            }, null, Timeout.Infinite, false);
             timer.Tick += (s, e) =>
             {
-                if (signal.WaitOne(0))
-                    OpenSettings();
-                if (dirty)
-                    Save();
+                timer.Stop();
+                Save();
             };
+        }
+
+        void ScheduleSave()
+        {
+            dirty = true;
             timer.Start();
         }
 
@@ -95,7 +109,7 @@ namespace ScreenKey
         {
             if (settings == null)
             {
-                settings = new Settings(prefs, overlay, () => dirty = true);
+                settings = new Settings(prefs, overlay, ScheduleSave);
                 settings.Closed += (s, e) => settings = null;
             }
 
@@ -122,6 +136,8 @@ namespace ScreenKey
 
         protected override void ExitThreadCore()
         {
+            exiting = true;
+            settingsRequest.Unregister(null);
             if (dirty)
                 Save();
             timer.Stop();

@@ -31,7 +31,6 @@ namespace ScreenKey
         static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
         [System.Runtime.InteropServices.DllImport("user32.dll")]
         static extern IntPtr WindowFromPoint(System.Drawing.Point point);
-
         static void PumpInput()
         {
             for (int i = 0; i < 4; i++)
@@ -62,7 +61,16 @@ namespace ScreenKey
             try
             {
                 PumpInput();
-                foreach (var fraction in new[] { 0.37, 0.72, 0.51, 1.0, 0.0 })
+                foreach (var fraction in new[]
+                {
+                    0.37,
+                    0.72,
+                    0.51,
+                    1.0,
+                    0.0
+                }
+
+                )
                 {
                     Forms.Cursor.Position = pointAt(fraction);
                     PumpInput();
@@ -77,8 +85,10 @@ namespace ScreenKey
                 PumpInput();
                 Forms.Cursor.Position = original;
             }
+
             Check(!slider.IsMouseCaptured, slider.Name + (fromThumb ? " thumb" : " track") + " drag, reverse, endpoints and release");
         }
+
         static void Capture(Settings settings, string path)
         {
             settings.UpdateLayout();
@@ -119,6 +129,7 @@ namespace ScreenKey
                 overlay.UpdateLayout();
                 f.Show();
                 Forms.Application.DoEvents();
+                Check(KeyboardNotifications.ResolveKey(16, 0x2a, 0) == 160 && KeyboardNotifications.ResolveKey(16, 0x36, 0) == 161 && KeyboardNotifications.ResolveKey(17, 0x1d, 2) == 163 && KeyboardNotifications.ResolveKey(18, 0x38, 0) == 164 && KeyboardNotifications.ResolveKey(255, 0, 0) == 0, "raw keyboard left/right modifiers and invalid packet filtering");
                 var keys = Tiles((DependencyObject)overlay.Content).ToArray();
                 Check(keys.Length == 20, "17 keyboard tiles plus 3 mouse tiles");
                 var w = (Border)keys.Single(k => (int)k.Tag == 87);
@@ -134,7 +145,13 @@ namespace ScreenKey
                     f.Topmost = true;
                     f.Activate();
                     PumpInput();
-                    foreach (string name in new[] { "Alpha", "Zoom" })
+                    foreach (string name in new[]
+                    {
+                        "Alpha",
+                        "Zoom"
+                    }
+
+                    )
                     {
                         Drag(f, f.Control<Slider>(name), true);
                         Drag(f, f.Control<Slider>(name), false);
@@ -159,9 +176,12 @@ namespace ScreenKey
                     image.Render(visual);
                     var encoder = new PngBitmapEncoder();
                     encoder.Frames.Add(BitmapFrame.Create(image));
-                    using (var output = File.Create(Path.Combine(Path.GetDirectoryName(args[0]), "theme-4.png"))) encoder.Save(output);
+                    using (var output = File.Create(Path.Combine(Path.GetDirectoryName(args[0]), "theme-4.png")))
+                        encoder.Save(output);
                 }
-                down.Clear(); overlay.Poll();
+
+                down.Clear();
+                overlay.Poll();
                 Check(left.Fill == right.Fill && peachParts.Count == 20, "peach released layout and key count");
                 f.Control<Slider>("Alpha").Value = 47;
                 f.Control<Slider>("Zoom").Value = 140;
