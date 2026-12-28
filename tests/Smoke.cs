@@ -101,6 +101,21 @@ namespace ScreenKey
                 encoder.Save(stream);
         }
 
+        static byte[] OverlayPng(Overlay overlay)
+        {
+            overlay.UpdateLayout();
+            var visual = (FrameworkElement)overlay.Content;
+            var image = new RenderTargetBitmap(Math.Max(1, (int)Math.Ceiling(visual.ActualWidth * 2)), Math.Max(1, (int)Math.Ceiling(visual.ActualHeight * 2)), 192, 192, PixelFormats.Pbgra32);
+            image.Render(visual);
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(image));
+            using (var stream = new MemoryStream())
+            {
+                encoder.Save(stream);
+                return stream.ToArray();
+            }
+        }
+
         static IEnumerable<FrameworkElement> Tiles(DependencyObject obj)
         {
             for (int i = 0; i < VisualTreeHelper.GetChildrenCount(obj); i++)
@@ -183,6 +198,73 @@ namespace ScreenKey
                 down.Clear();
                 overlay.Poll();
                 Check(left.Fill == right.Fill && peachParts.Count == 20, "peach released layout and key count");
+                for (int themeIndex = 4; themeIndex < Preferences.Themes.Length; themeIndex++)
+                {
+                    ((RadioButton)themes.Children[themeIndex]).IsChecked = true;
+                    var idleImage = OverlayPng(overlay);
+                    Check(Tiles((DependencyObject)overlay.Content).Count() == 20, p.Theme + " mapped key count");
+                    down.Add(87);
+                    overlay.Poll();
+                    var keyDownImage = OverlayPng(overlay);
+                    Check(!idleImage.SequenceEqual(keyDownImage), p.Theme + " keyboard shape feedback");
+                    down.Add(1);
+                    overlay.Poll();
+                    var bothDownImage = OverlayPng(overlay);
+                    Check(!keyDownImage.SequenceEqual(bothDownImage), p.Theme + " independent left mouse feedback");
+                    if (args.Length == 1 && args[0] != "--drag")
+                        File.WriteAllBytes(Path.Combine(Path.GetDirectoryName(args[0]), "theme-" + (themeIndex + 1) + ".png"), bothDownImage);
+                    down.Clear();
+                    overlay.Poll();
+                    Check(idleImage.SequenceEqual(OverlayPng(overlay)), p.Theme + " release restores original pixels");
+                    foreach (int button in new[]
+                    {
+                        2,
+                        4
+                    }
+
+                    )
+                    {
+                        down.Add(button);
+                        overlay.Poll();
+                        Check(!idleImage.SequenceEqual(OverlayPng(overlay)), p.Theme + " mouse button " + button);
+                        down.Clear();
+                        overlay.Poll();
+                    }
+
+                    p.Buttons[3] = p.Buttons[4] = true;
+                    overlay.Rebuild();
+                    Check(Tiles((DependencyObject)overlay.Content).Count() == 22, p.Theme + " optional mouse side buttons");
+                    var sidesIdle = OverlayPng(overlay);
+                    foreach (int side in new[]
+                    {
+                        5,
+                        6
+                    }
+
+                    )
+                    {
+                        down.Add(side);
+                        overlay.Poll();
+                        Check(!sidesIdle.SequenceEqual(OverlayPng(overlay)), p.Theme + " independent side button " + side);
+                        down.Clear();
+                        overlay.Poll();
+                    }
+
+                    p.Buttons[3] = p.Buttons[4] = false;
+                    p.Mouse = false;
+                    overlay.Rebuild();
+                    Check(Tiles((DependencyObject)overlay.Content).Count() == 17, p.Theme + " keyboard-only layout");
+                    p.Mouse = true;
+                    overlay.Rebuild();
+                    var wBinding = p.Keys.Single(k => k.Code == 87);
+                    string originalLabel = wBinding.Label;
+                    wBinding.Label = "跳跃与互动";
+                    overlay.Rebuild();
+                    var text = Tiles((DependencyObject)overlay.Content).Single(e => (int)e.Tag == 87);
+                    Check(text.DesiredSize.Width > 43, p.Theme + " custom Chinese label sizes the keycap");
+                    wBinding.Label = originalLabel;
+                }
+
                 f.Control<Slider>("Alpha").Value = 47;
                 f.Control<Slider>("Zoom").Value = 140;
                 ((RadioButton)f.Control<Panel>("ThemeCards").Children[2]).IsChecked = true;

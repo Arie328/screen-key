@@ -215,6 +215,8 @@ namespace ScreenKey
             accent = ColorBrush(Racing ? "#EBCE51" : Cream ? "#EF997C" : "#DE97FF");
             activeInk = ColorBrush("#28202C");
             var peach = prefs.Theme == PeachTheme.Name ? new PeachTheme(highlights) : null;
+            int characterIndex = Array.IndexOf(CharacterTheme.Names, prefs.Theme);
+            var character = characterIndex < 0 ? null : new CharacterTheme(characterIndex, highlights);
             highlights.Clear();
             lit.Clear();
             var panel = new StackPanel
@@ -234,11 +236,11 @@ namespace ScreenKey
                 };
                 keyboard.Children.Add(line);
                 foreach (var key in row)
-                    line.Children.Add(peach == null ? Keycap(key) : peach.Keycap(key));
+                    line.Children.Add(character != null ? character.Keycap(key) : peach == null ? Keycap(key) : peach.Keycap(key));
             }
 
             if (prefs.Mouse && prefs.Buttons.Any(b => b))
-                panel.Children.Add(peach == null ? MouseDrawing() : peach.Mouse(prefs.Buttons));
+                panel.Children.Add(character != null ? character.Mouse(prefs.Buttons) : peach == null ? MouseDrawing() : peach.Mouse(prefs.Buttons));
             keyboardCodes = highlights.Keys.Where(code => code >= 8).ToArray();
             mouseCodes = highlights.Keys.Where(code => code < 8).ToArray();
             ConfigureInput();

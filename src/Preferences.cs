@@ -57,7 +57,12 @@ namespace ScreenKey
         {
             "竞速线框",
             "复古奶油",
-            "午夜霓虹", PeachTheme.Name
+            "午夜霓虹",
+            PeachTheme.Name,
+            CharacterTheme.Names[0],
+            CharacterTheme.Names[1],
+            CharacterTheme.Names[2],
+            CharacterTheme.Names[3]
         };
         public static Preferences Default()
         {
