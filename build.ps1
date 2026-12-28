@@ -6,7 +6,7 @@ $wpf = Join-Path $framework 'WPF'
 $out = Join-Path $PSScriptRoot 'dist'
 New-Item -ItemType Directory -Path $out -Force | Out-Null
 $refs = 'PresentationCore','PresentationFramework','WindowsBase','WindowsFormsIntegration' | ForEach-Object { "/reference:$wpf\$_.dll" }
-$resources = @('/resource:src\Settings.xaml,Settings.xaml') + (1..8 | ForEach-Object { "/resource:docs\theme-$_.png,Theme$_.png" })
+$resources = @('/resource:src\Settings.xaml,Settings.xaml') + (1..12 | ForEach-Object { "/resource:docs\theme-$_.png,Theme$_.png" })
 $files = (Get-ChildItem -LiteralPath src -Filter '*.cs').FullName
 & "$framework\csc.exe" /nologo /target:winexe /platform:anycpu /optimize+ /utf8output "/out:$out\ScreenKey.exe" /win32manifest:packaging\app.manifest /win32icon:packaging\screen-key.ico /reference:System.Drawing.dll /reference:System.Windows.Forms.dll /reference:System.Xaml.dll @refs @resources @files
 if ($LASTEXITCODE) { throw 'Screen Key compilation failed.' }

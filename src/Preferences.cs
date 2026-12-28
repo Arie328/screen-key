@@ -53,17 +53,13 @@ namespace ScreenKey
         };
         public double Left = double.NaN, Top = double.NaN;
         public List<Binding> Keys = new List<Binding>();
-        public static readonly string[] Themes =
+        public static readonly string[] Themes = new[]
         {
             "竞速线框",
             "复古奶油",
             "午夜霓虹",
-            PeachTheme.Name,
-            CharacterTheme.Names[0],
-            CharacterTheme.Names[1],
-            CharacterTheme.Names[2],
-            CharacterTheme.Names[3]
-        };
+            PeachTheme.Name
+        }.Concat(CharacterTheme.Names).ToArray();
         public static Preferences Default()
         {
             var p = new Preferences();

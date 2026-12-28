@@ -7,14 +7,18 @@ using System.Windows.Shapes;
 
 namespace ScreenKey
 {
-    internal sealed class CharacterTheme
+    internal sealed partial class CharacterTheme
     {
         internal static readonly string[] Names =
         {
             "奶油猫爪",
             "蜂蜜小铺",
             "云朵晴天",
-            "荷塘蛙蛙"
+            "荷塘蛙蛙",
+            "潮汐水母",
+            "月面着陆",
+            "午夜邮局",
+            "雨后菌庭"
         };
         readonly int style;
         readonly Dictionary<int, Action<bool>> highlights;
@@ -57,6 +61,38 @@ namespace ScreenKey
                     "#C9E6A9",
                     "#FAE49C",
                     "#79A887"
+                },
+                new[]
+                {
+                    "#638898",
+                    "#293F55",
+                    "#C7C2F0",
+                    "#B8FFF1",
+                    "#8CAFC5"
+                },
+                new[]
+                {
+                    "#435462",
+                    "#E8EEE4",
+                    "#D4D9D1",
+                    "#F6C65F",
+                    "#7C919A"
+                },
+                new[]
+                {
+                    "#785B50",
+                    "#493F36",
+                    "#F6E5C8",
+                    "#EFD9A3",
+                    "#C9AA89"
+                },
+                new[]
+                {
+                    "#72544D",
+                    "#3C5D45",
+                    "#BDD5A1",
+                    "#FFD995",
+                    "#84A279"
                 }
             };
             var c = colors[style];
@@ -141,6 +177,8 @@ namespace ScreenKey
 
         internal FrameworkElement Keycap(Binding key)
         {
+            if (style >= 4)
+                return SceneKeycap(key);
             string value = String.IsNullOrWhiteSpace(key.Label) ? Preferences.KeyName(key.Code) : key.Label;
             var label = new TextBlock
             {
@@ -294,7 +332,7 @@ namespace ScreenKey
         {
             var canvas = new Canvas
             {
-                Width = 104,
+                Width = style >= 4 ? 112 : 104,
                 Height = 147,
                 Margin = new Thickness(11, 8, 1, 0),
                 VerticalAlignment = VerticalAlignment.Top
@@ -313,6 +351,18 @@ namespace ScreenKey
                 case 3:
                     Frog(canvas, enabled);
                     break;
+                case 4:
+                    Jellyfish(canvas, enabled);
+                    break;
+                case 5:
+                    Lander(canvas, enabled);
+                    break;
+                case 6:
+                    Postbox(canvas, enabled);
+                    break;
+                case 7:
+                    Mushroom(canvas, enabled);
+                    break;
             }
 
             RegisterButton(canvas, enabled, 3, 5, "M5,79 Q2,80 3,84 L5,93 Q7,97 10,92 L9,83 Q9,79 5,79Z", Mint);
@@ -322,29 +372,29 @@ namespace ScreenKey
 
         void Cat(Canvas c, bool[] enabled)
         {
-            Draw(c, "M14,69 Q7,92 15,119 Q20,138 50,138 Q82,138 89,119 Q97,96 88,69Z", face, rim, 1.8);
-            RegisterButton(c, enabled, 0, 1, "M12,66 L13,23 Q12,12 19,16 L36,29 Q44,24 47,29 V62 Q36,60 34,70 Q22,74 12,66Z");
-            RegisterButton(c, enabled, 1, 2, "M53,29 Q58,24 65,29 L81,16 Q89,13 88,24 L90,66 Q80,74 68,70 Q64,61 53,62Z");
-            Draw(c, "M19,24 L20,39 L30,32Z M80,24 L70,33 L81,39Z", Pink);
-            RegisterButton(c, enabled, 2, 4, "M49,39 Q55,39 55,46 V56 Q55,62 50,62 Q45,62 45,56 V46 Q45,39 49,39Z", Pink);
-            Draw(c, "M25,77 Q30,73 35,77 M64,77 Q69,73 74,77", null, ink, 2);
-            Draw(c, "M45,81 Q50,85 55,81 M50,85 Q46,91 42,86 M50,85 Q54,91 58,86", null, ink, 1.5);
-            Draw(c, "M17,82 L9,80 M17,86 L8,87 M83,82 L92,80 M83,86 L93,87", null, rim, 1);
-            foreach (var p in new[]
-            {
-                new Point(32, 103),
-                new Point(45, 98),
-                new Point(59, 101),
-                new Point(68, 110)
-            }
-
-            )
-                Dot(c, p.X, p.Y, 9, 10, Pink);
-            Draw(c, "M35,126 Q31,117 39,114 Q43,106 49,113 Q57,107 60,116 Q67,119 62,126 Q50,135 35,126Z", Pink, rim, .9);
+            Draw(c, "M32,95 Q23,109 31,122 Q39,131 61,128 Q78,127 79,113 L73,97Z", face, rim, 1.5);
+            Draw(c, "M78,116 C96,126 102,109 92,107 Q86,106 88,113", null, rim, 5);
+            Draw(c, "M78,116 C96,126 102,109 92,107 Q86,106 88,113", null, Cream, 2.5);
+            Draw(c, "M13,57 Q8,40 26,34 Q52,26 79,35 Q99,43 94,69 Q93,97 75,108 Q53,119 30,108 Q9,101 8,78 Q5,66 13,57Z", face, rim, 1.5);
+            RegisterButton(c, enabled, 0, 1, "M13,56 L15,25 Q14,17 21,20 L37,33 Q46,31 48,38 V53 Q39,63 23,61Z");
+            RegisterButton(c, enabled, 1, 2, "M55,38 Q59,31 67,33 L83,20 Q91,18 88,27 L92,56 Q78,64 64,60 L55,53Z");
+            Draw(c, "M22,27 Q20,26 24,40 L33,34Z M81,27 Q84,27 80,40 L71,34Z", Pink);
+            RegisterButton(c, enabled, 2, 4, "M51,40 Q56,40 56,47 V55 Q56,62 51,62 Q46,62 46,55 V47 Q46,40 51,40Z", Pink);
+            Dot(c, 28, 73, 8, 11, ink);
+            Dot(c, 68, 73, 8, 11, ink);
+            Dot(c, 29, 74, 2.5, 3, Cream);
+            Dot(c, 69, 74, 2.5, 3, Cream);
+            Dot(c, 17, 88, 14, 5, Pink);
+            Dot(c, 74, 88, 14, 5, Pink);
+            Draw(c, "M48,88 Q51,86 54,88 L51,92Z", Pink, rim, .8);
+            Draw(c, "M51,92 Q47,98 43,94 M51,92 Q55,98 59,94", null, ink, 1.2);
+            Draw(c, "M20,89 L11,87 M20,93 L11,95 M83,89 L92,87 M83,93 L92,95", null, rim, .8);
+            Draw(c, "M35,116 Q25,113 27,122 Q29,129 42,127 M65,116 Q77,113 77,122 Q75,129 63,127", face, rim, 1.1);
+            Draw(c, "M33,124 V127 M37,124 V128 M67,124 V128 M71,124 V127", null, shadow, .8);
             var love = new Canvas();
             Place(c, love);
-            Heart(love, 11, 12, Pink);
-            Heart(love, 92, 11, Pink);
+            Heart(love, 11, 18, Pink);
+            Heart(love, 94, 24, Pink);
             love.Visibility = Visibility.Hidden;
             WrapFeedback(1, love);
         }
@@ -393,24 +443,30 @@ namespace ScreenKey
 
         void Frog(Canvas c, bool[] enabled)
         {
-            Draw(c, "M11,124 Q32,113 53,119 L68,115 L62,124 Q91,118 97,132 Q66,145 19,139 Q6,138 11,124Z", Mint, rim, 1);
-            Draw(c, "M18,69 Q8,92 20,115 Q28,130 51,130 Q76,131 85,113 Q97,91 83,70Z", face, rim, 1.8);
-            RegisterButton(c, enabled, 0, 1, "M12,63 Q4,42 18,28 Q13,12 28,10 Q44,8 43,27 Q49,36 45,58 L35,67 Q21,74 12,63Z");
-            RegisterButton(c, enabled, 1, 2, "M55,28 Q54,10 70,10 Q86,12 81,28 Q96,40 88,63 Q78,74 65,67 L55,58Z");
-            Dot(c, 24, 14, 13, 15, Cream);
-            Dot(c, 65, 14, 13, 15, Cream);
-            Dot(c, 28, 18, 5, 8, ink);
-            Dot(c, 69, 18, 5, 8, ink);
-            RegisterButton(c, enabled, 2, 4, "M49,42 Q54,42 54,50 V56 Q54,63 49,63 Q44,63 44,56 V50 Q44,42 49,42Z", Mint);
-            Dot(c, 24, 79, 13, 5, Pink);
-            Dot(c, 66, 79, 13, 5, Pink);
-            Draw(c, "M32,78 Q49,94 68,78", null, ink, 1.8);
-            Draw(c, "M30,116 Q22,108 18,116 Q18,123 32,125 M69,116 Q76,107 82,115 Q86,123 70,125", face, rim, 1.2);
-            Flower(c, 16, 129);
+            Draw(c, "M12,119 Q30,110 51,113 Q80,109 96,121 Q90,132 55,134 Q20,134 9,125Z", Mint, rim, 1);
+            Draw(c, "M24,78 Q14,100 25,117 Q33,127 52,127 Q73,127 82,114 Q90,95 77,78Z", face, rim, 1.7);
+            Draw(c, "M23,56 Q51,38 81,56 Q98,76 74,83 Q51,92 28,83 Q7,78 23,56Z", face, rim, 1.5);
+            RegisterButton(c, enabled, 0, 1, "M11,61 Q8,46 21,38 Q15,20 29,18 Q47,17 45,37 L48,44 V70 Q40,78 25,77 Q12,77 11,61Z");
+            RegisterButton(c, enabled, 1, 2, "M55,44 L57,37 Q54,18 72,18 Q88,20 81,38 Q96,46 93,63 Q92,77 78,78 Q63,79 55,70Z");
+            Dot(c, 24, 23, 17, 18, Cream);
+            Dot(c, 61, 23, 17, 18, Cream);
+            Dot(c, 29, 27, 7, 10, ink);
+            Dot(c, 66, 27, 7, 10, ink);
+            Dot(c, 30, 28, 2.5, 3, Cream);
+            Dot(c, 67, 28, 2.5, 3, Cream);
+            RegisterButton(c, enabled, 2, 4, "M51,46 Q56,46 56,52 V58 Q56,65 51,65 Q46,65 46,58 V52 Q46,46 51,46Z", Mint);
+            Dot(c, 22, 64, 13, 5, Pink);
+            Dot(c, 69, 64, 13, 5, Pink);
+            Draw(c, "M43,68 Q51,76 59,68", null, ink, 1.5);
+            Dot(c, 35, 87, 33, 26, Gradient("#F7F4C4", "#F2EDBC", "#DFDFAB"));
+            Draw(c, "M31,90 Q19,93 23,104 Q24,108 30,106 M73,90 Q85,93 81,103 Q80,107 74,105", face, rim, 1.2);
+            Draw(c, "M29,111 Q14,110 18,120 Q19,125 36,123 M73,111 Q88,110 85,120 Q84,125 67,123", face, rim, 1.2);
+            Draw(c, "M23,119 L22,122 M28,119 V123 M75,119 V123 M80,119 L81,122", null, rim, .8);
+            Flower(c, 15, 119);
             var sprout = new Canvas();
             Place(c, sprout);
-            Draw(sprout, "M49,13 L47,2 Q37,4 38,-3 Q47,-6 49,2 Q52,-6 60,-4 Q63,3 50,4Z", Mint, rim, 1);
-            Heart(sprout, 89, 19, Pink);
+            Draw(sprout, "M51,19 L50,10 Q41,11 42,5 Q48,3 51,9 Q54,2 61,5 Q62,12 52,12Z", Mint, rim, 1);
+            Heart(sprout, 95, 35, Pink);
             sprout.Visibility = Visibility.Hidden;
             WrapFeedback(1, sprout);
         }

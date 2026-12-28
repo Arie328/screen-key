@@ -1,7 +1,7 @@
 ﻿[Setup]
 AppId=Arie328.ScreenKey
 AppName=键映
-AppVersion=1.2.0
+AppVersion=1.3.0
 AppPublisher=Arie328
 AppPublisherURL=https://github.com/Arie328/screen-key
 DefaultDirName={localappdata}\Programs\ScreenKey
@@ -10,7 +10,7 @@ DisableProgramGroupPage=yes
 UninstallDisplayIcon={app}\ScreenKey.exe
 SetupIconFile=screen-key.ico
 OutputDir=..\dist
-OutputBaseFilename=JianYing-1.2.0-Setup
+OutputBaseFilename=JianYing-1.3.0-Setup
 Compression=lzma2
 WizardStyle=modern
 [Files]

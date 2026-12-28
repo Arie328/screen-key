@@ -212,7 +212,23 @@ namespace ScreenKey
                     var bothDownImage = OverlayPng(overlay);
                     Check(!keyDownImage.SequenceEqual(bothDownImage), p.Theme + " independent left mouse feedback");
                     if (args.Length == 1 && args[0] != "--drag")
+                    {
                         File.WriteAllBytes(Path.Combine(Path.GetDirectoryName(args[0]), "theme-" + (themeIndex + 1) + ".png"), bothDownImage);
+                        if (themeIndex == 4 || themeIndex == 7 || themeIndex == 11)
+                        {
+                            var mouseCanvas = ((StackPanel)overlay.Content).Children.OfType<Canvas>().Single();
+                            var mouseImage = new RenderTargetBitmap((int)mouseCanvas.ActualWidth * 3, (int)mouseCanvas.ActualHeight * 3, 288, 288, PixelFormats.Pbgra32);
+                            var drawing = new DrawingVisual();
+                            using (var context = drawing.RenderOpen())
+                                context.DrawRectangle(new VisualBrush(mouseCanvas), null, new Rect(0, 0, mouseCanvas.ActualWidth, mouseCanvas.ActualHeight));
+                            mouseImage.Render(drawing);
+                            var encoder = new PngBitmapEncoder();
+                            encoder.Frames.Add(BitmapFrame.Create(mouseImage));
+                            using (var output = File.Create(Path.Combine(Path.GetDirectoryName(args[0]), "mouse-" + (themeIndex + 1) + ".png")))
+                                encoder.Save(output);
+                        }
+                    }
+
                     down.Clear();
                     overlay.Poll();
                     Check(idleImage.SequenceEqual(OverlayPng(overlay)), p.Theme + " release restores original pixels");

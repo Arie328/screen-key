@@ -42,7 +42,7 @@ namespace ScreenKey
             this.changed = changed;
             Title = "键映 · 桌面键鼠设置";
             Width = Math.Min(840, SystemParameters.WorkArea.Width);
-            Height = Math.Min(760, SystemParameters.WorkArea.Height);
+            Height = Math.Min(840, SystemParameters.WorkArea.Height);
             MinWidth = Math.Min(635, Width);
             MinHeight = Math.Min(400, Height);
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
